@@ -170,6 +170,31 @@ def register():
         "email": row["email"],
         "name": row["name"],
     }), 201
+
+@app.post("/login")
+def login():
+    data = request.get_json(silent=True)
+    if not data or not data.get("username") or not data.get("password"):
+        return jsonify({"error": "username and password are required"}), 400
+    
+    db = get_db()
+    row = db.execute(
+        "SELECT * FROM users WHERE username = ?", (data["username"],)
+    ).fetchone()
+
+    if row is None:
+        return jsonify({"error": "invalid username or password"}), 401
+
+    if not check_password_hash(row["password_hash"], data["password"]):
+        return jsonify({"error": "invalid username or password"}), 401
+
+    return jsonify({
+        "id": row["id"],
+        "username": row["username"],
+        "email": row["email"],
+        "name": row["name"],
+    }), 200
+
     
 
 if __name__ == "__main__":
