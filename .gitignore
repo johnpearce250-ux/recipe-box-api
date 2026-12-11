@@ -11,3 +11,6 @@ __pycache__/
 
 # Secrets - never commit these
 .env
+
+# Sample password file for testing
+passwords.txt
