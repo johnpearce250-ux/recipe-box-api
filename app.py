@@ -77,10 +77,14 @@ def create_recipe():
         return jsonify({"error": "Authorization header missing or invalid"}), 401
     token = auth_header.split(" ")[1]
     try:
+        print("Decoding token...")
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+        print("Decode OK, payload:", payload)
     except ExpiredSignatureError:
+        print("Token expired!")
         return jsonify({"error": "Token has expired"}), 401
-    except InvalidTokenError:
+    except InvalidTokenError as e:
+        print("Invalid token:", e)
         return jsonify({"error": "Invalid token"}), 401
     user_id = payload.get("sub")
     # ---END AUTHENTICATION---
@@ -240,7 +244,7 @@ def login():
 
     payload = {
         "sub": str(row["id"]),
-        "exp": datetime.now(timezone.utc) + timedelta(hours=1)  # Token expires in 1 hour
+        "exp": datetime.now(timezone.utc) + timedelta(seconds=60)  # Token expires in 60 seconds
     }
     token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
 
