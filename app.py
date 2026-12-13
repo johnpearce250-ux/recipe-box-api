@@ -95,13 +95,14 @@ def create_recipe():
     db = get_db()
     try:
         cur = db.execute(
-            "INSERT INTO recipes (title, ingredients, instructions, is_public)"
-            " VALUES (?, ?, ?, ?)",
+            "INSERT INTO recipes (title, ingredients, instructions, is_public, owner_id)"
+            " VALUES (?, ?, ?, ?, ?)",
             (
                 data["title"],
                 data["ingredients"],
                 data.get("instructions", ""),
                 1 if data.get("is_public", True) else 0,
+                user_id,
             ),
         )
         db.commit()
@@ -129,6 +130,20 @@ def update_recipe(recipe_id):
     user_id = payload.get("sub")
     # ---END AUTHENTICATION---
 
+    db = get_db()
+
+    # ---AUTHORIZATION---
+    row = db.execute(
+        "SELECT * FROM recipes WHERE id = ?", (recipe_id,)
+    ).fetchone()
+    if row is None:
+        return jsonify({"error": "recipe not found"}), 404
+    if row["owner_id"] != str(user_id):
+        return jsonify(
+            {"error": "You do not have permission to update this recipe"}
+        ), 403
+    # ---END AUTHORIZATION---
+
     data = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "a JSON body is required"}), 400
@@ -142,8 +157,8 @@ def update_recipe(recipe_id):
         values.append(1 if data["is_public"] else 0)
     if not fields:
         return jsonify({"error": "nothing to update"}), 400
+
     values.append(recipe_id)
-    db = get_db()
     try:
         cur = db.execute(
             f"UPDATE recipes SET {', '.join(fields)} WHERE id = ?", values
@@ -151,8 +166,12 @@ def update_recipe(recipe_id):
         db.commit()
     except sqlite3.IntegrityError:
         return jsonify({"error": "a recipe with that title already exists"}), 409
+
+    # At this point, cur.rowcount should not be 0 because we already checked existence,
+    # but you can keep this for safety if you like:
     if cur.rowcount == 0:
         return jsonify({"error": "recipe not found"}), 404
+
     row = db.execute(
         "SELECT * FROM recipes WHERE id = ?", (recipe_id,)
     ).fetchone()
@@ -175,7 +194,19 @@ def delete_recipe(recipe_id):
     user_id = payload.get("sub")
     # ---END AUTHENTICATION---
 
+    # ---AUTHORIZATION---
     db = get_db()
+    row = db.execute(
+        "SELECT * FROM recipes WHERE id = ?", (recipe_id,)
+    ).fetchone()
+    if row is None:
+        return jsonify({"error": "recipe not found"}), 404
+    if row["owner_id"] != str(user_id):
+        return jsonify(
+            {"error": "You do not have permission to delete this recipe"}
+        ), 403
+    # ---END AUTHORIZATION---
+
     cur = db.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
     db.commit()
     if cur.rowcount == 0:
@@ -244,7 +275,7 @@ def login():
 
     payload = {
         "sub": str(row["id"]),
-        "exp": datetime.now(timezone.utc) + timedelta(seconds=60)  # Token expires in 60 seconds
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=60)  # Token expires in 60 minutes
     }
     token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
 

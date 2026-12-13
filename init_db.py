@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS users (
     name TEXT NOT NULL,
     password_hash TEXT NOT NULL
 );
+ALTER TABLE recipes ADD COLUMN owner_id TEXT;
 """
 
 SEED = [
