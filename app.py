@@ -138,7 +138,7 @@ def update_recipe(recipe_id):
     ).fetchone()
     if row is None:
         return jsonify({"error": "recipe not found"}), 404
-    if row["owner_id"] != str(user_id):
+    if row["owner_id"] != str(user_id) and payload.get("role") != "admin":
         return jsonify(
             {"error": "You do not have permission to update this recipe"}
         ), 403
@@ -201,7 +201,7 @@ def delete_recipe(recipe_id):
     ).fetchone()
     if row is None:
         return jsonify({"error": "recipe not found"}), 404
-    if row["owner_id"] != str(user_id):
+    if row["owner_id"] != str(user_id) and payload.get("role") != "admin":
         return jsonify(
             {"error": "You do not have permission to delete this recipe"}
         ), 403
@@ -275,7 +275,8 @@ def login():
 
     payload = {
         "sub": str(row["id"]),
-        "exp": datetime.now(timezone.utc) + timedelta(minutes=60)  # Token expires in 60 minutes
+        "exp": datetime.now(timezone.utc) + timedelta(minutes=60),  # Token expires in 60 minutes
+        "role": row["role"]
     }
     token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
 
